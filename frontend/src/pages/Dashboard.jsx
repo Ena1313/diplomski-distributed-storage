@@ -276,8 +276,6 @@ export default function Dashboard() {
 
               <TableBody>
                 {nodeOverview.map((node) => {
-                  const isActive = Number(node.isActive) === 1;
-
                   return (
                     <TableRow
                       key={node.id}
@@ -287,12 +285,22 @@ export default function Dashboard() {
                       <TableCell>{node.name}</TableCell>
                       <TableCell>
                         <Chip
-                          label={isActive ? "Active" : "Inactive"}
+                          label={node.statusLabel}
                           size="small"
                           sx={{
                             fontWeight: 600,
-                            color: isActive ? "#1f5f3a" : "#7a1f1f",
-                            backgroundColor: isActive ? "#e7f5ec" : "#fdecec",
+                            color:
+                              node.statusLabel === "Online"
+                                ? "#1f5f3a"
+                                : node.statusLabel === "Offline"
+                                  ? "#8a5a00"
+                                  : "#7a1f1f",
+                            backgroundColor:
+                              node.statusLabel === "Online"
+                                ? "#e7f5ec"
+                                : node.statusLabel === "Offline"
+                                  ? "#fff4d6"
+                                  : "#fdecec",
                           }}
                         />
                       </TableCell>

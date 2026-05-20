@@ -51,6 +51,21 @@ async function enrichNodesWithRuntimeStatus(rows) {
   );
 }
 
+function normalizeOfflineNodeMetrics(nodes) {
+  return nodes.map((node) => {
+    if (!node.isOnline) {
+      return {
+        ...node,
+        replicaCount: 0,
+        uniqueSegmentCount: 0,
+        uniqueFileCount: 0,
+      };
+    }
+
+    return node;
+  });
+}
+
 router.get('/nodes', async (req, res) => {
   try {
     const rows = await dbAll('SELECT * FROM nodes ORDER BY id DESC;');
@@ -84,8 +99,9 @@ router.get('/nodes/overview', async (req, res) => {
     );
 
     const enrichedRows = await enrichNodesWithRuntimeStatus(rows);
+    const normalizedRows = normalizeOfflineNodeMetrics(enrichedRows);
 
-    return res.json(enrichedRows);
+    return res.json(normalizedRows);
   } catch (error) {
     return res.status(500).json({ error: error.message || String(error) });
   }
