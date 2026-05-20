@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, FormControl, InputLabel, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography, } from "@mui/material";
+import { Alert, Box, Button, Chip, FormControl, InputLabel, MenuItem, Paper, Select, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
-import api, { API_BASE_URL, fetchAllFileDetails, fetchFileDetails } from "../services/api";
+import api, { fetchAllFileDetails, fetchFileDetails } from "../services/api";
 import FileDetailsDialog from "../components/FileDetailsDialog";
 import { calculateFileHealth, formatBytes } from "../utils/storageMetrics";
 
@@ -56,6 +56,19 @@ export default function Files() {
   const [selectedDetails, setSelectedDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: "",
+    severity: "success",
+  });
+
+  const showSnackbar = (message, severity = "success") => {
+    setSnackbar({
+      open: true,
+      message,
+      severity,
+    });
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -64,7 +77,7 @@ export default function Files() {
       setFileDetails(details);
     } catch (error) {
       console.error(error);
-      alert("Error while fetching file details");
+      showSnackbar("Error while fetching file details.", "error");
     } finally {
       setLoading(false);
     }
@@ -78,9 +91,45 @@ export default function Files() {
     try {
       await api.delete(`/files/${id}`);
       await loadData();
+      showSnackbar("File deleted successfully.", "success");
     } catch (error) {
       console.error(error);
-      alert("Error while deleting file");
+      showSnackbar("Error while deleting file.", "error");
+    }
+  };
+
+  const handleDownload = async (file) => {
+    try {
+      const response = await api.get(`/files/${file.id}/download`, {
+        responseType: "blob",
+      });
+
+      const contentType = response.headers["content-type"];
+
+      if (contentType?.includes("application/json")) {
+        const text = await response.data.text();
+        const parsed = JSON.parse(text);
+        throw new Error(parsed.error || "Download failed.");
+      }
+
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.setAttribute("download", file.originalName);
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error(error);
+
+      showSnackbar(
+        "Download failed. No valid replica is available.",
+        "error"
+      );
     }
   };
 
@@ -93,7 +142,7 @@ export default function Files() {
       setSelectedDetails(details);
     } catch (error) {
       console.error(error);
-      alert("Error while fetching file details");
+      showSnackbar("Error while fetching file details.", "error");
       setDetailsOpen(false);
       setSelectedDetails(null);
     } finally {
@@ -106,7 +155,10 @@ export default function Files() {
       const health = calculateFileHealth(detail);
       const fileName = detail?.file?.originalName || "";
 
-      const matchesSearch = fileName.toLowerCase().includes(search.toLowerCase());
+      const matchesSearch = fileName
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
       const matchesHealth =
         healthFilter === "all" || health.label.toLowerCase() === healthFilter;
 
@@ -223,7 +275,9 @@ export default function Files() {
                   <TableCell sx={{ fontWeight: 700 }}>Name</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Size</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Segments</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Replication status</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>
+                    Replication status
+                  </TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Created</TableCell>
                   <TableCell sx={{ fontWeight: 700 }}>Actions</TableCell>
                 </TableRow>
@@ -254,8 +308,7 @@ export default function Files() {
                       <TableCell>
                         <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
                           <Button
-                            component="a"
-                            href={`${API_BASE_URL}/files/${file.id}/download`}
+                            onClick={() => handleDownload(file)}
                             variant="outlined"
                             size="small"
                             sx={{
@@ -330,6 +383,21 @@ export default function Files() {
         details={selectedDetails}
         loading={detailsLoading}
       />
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          severity={snackbar.severity}
+          variant="filled"
+          onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Stack>
   );
 }
