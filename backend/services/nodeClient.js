@@ -1,7 +1,7 @@
 const axios = require("axios");
 
 const axiosInstance = axios.create({
-    timeout: 3000,
+    timeout: 1000,
 });
 
 async function storeSegmentOnNode(nodeBaseUrl, fileId, chunkName, chunkBuffer) {

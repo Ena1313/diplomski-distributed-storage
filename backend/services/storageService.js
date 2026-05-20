@@ -192,45 +192,61 @@ async function getFileDetailsWithLiveHealth(fileId) {
   const nodeMap = new Map(nodes.map((node) => [node.name, node]));
 
   const validReplicaCountBySegmentId = new Map();
-  const checkedReplicas = [];
 
-  for (const replica of replicas) {
-    const node = nodeMap.get(replica.nodeName);
-    const chunkName = `chunk-${String(replica.segmentIndex).padStart(5, "0")}.bin`;
+  const checkedReplicas = await Promise.all(
+    replicas.map(async (replica) => {
+      const node = nodeMap.get(replica.nodeName);
+      const chunkName = `chunk-${String(replica.segmentIndex).padStart(5, "0")}.bin`;
 
-    let actualStatus = "OK";
-    let actualExists = false;
+      let actualStatus = "OK";
+      let actualExists = false;
 
-    if (!node) {
-      actualStatus = "NODE NOT FOUND";
-    } else if (Number(node.isActive) !== 1) {
-      actualStatus = "NODE INACTIVE";
-    } else {
-      try {
-        const data = await fetchSegmentFromNode(node.baseUrl, fileId, chunkName);
-        const checksum = crypto.createHash("sha256").update(data).digest("hex");
+      if (!node) {
+        actualStatus = "NODE NOT FOUND";
+      } else if (Number(node.isActive) !== 1) {
+        actualStatus = "NODE INACTIVE";
+      } else {
+        try {
+          const data = await fetchSegmentFromNode(
+            node.baseUrl,
+            fileId,
+            chunkName
+          );
 
-        if (replica.checksum && checksum !== replica.checksum) {
-          actualStatus = "CHECKSUM MISMATCH";
-        } else {
-          actualExists = true;
-          const currentCount = validReplicaCountBySegmentId.get(replica.segmentId) || 0;
-          validReplicaCountBySegmentId.set(replica.segmentId, currentCount + 1);
+          const checksum = crypto
+            .createHash("sha256")
+            .update(data)
+            .digest("hex");
+
+          if (replica.checksum && checksum !== replica.checksum) {
+            actualStatus = "CHECKSUM MISMATCH";
+          } else {
+            actualExists = true;
+
+            const currentCount =
+              validReplicaCountBySegmentId.get(replica.segmentId) || 0;
+
+            validReplicaCountBySegmentId.set(
+              replica.segmentId,
+              currentCount + 1
+            );
+          }
+        } catch {
+          actualStatus = "MISSING ON DISK";
         }
-      } catch {
-        actualStatus = "MISSING ON DISK";
       }
-    }
 
-    checkedReplicas.push({
-      ...replica,
-      actualExists,
-      actualStatus,
-    });
-  }
+      return {
+        ...replica,
+        actualExists,
+        actualStatus,
+      };
+    })
+  );
 
   const checkedSegments = segments.map((segment) => {
-    const validReplicaCount = validReplicaCountBySegmentId.get(segment.id) || 0;
+    const validReplicaCount =
+      validReplicaCountBySegmentId.get(segment.id) || 0;
 
     let healthStatus = "Missing";
 
@@ -252,7 +268,9 @@ async function getFileDetailsWithLiveHealth(fileId) {
 
   if (checkedSegments.some((segment) => segment.healthStatus === "Missing")) {
     fileHealthStatus = "Missing";
-  } else if (checkedSegments.some((segment) => segment.healthStatus === "Degraded")) {
+  } else if (
+    checkedSegments.some((segment) => segment.healthStatus === "Degraded")
+  ) {
     fileHealthStatus = "Degraded";
   }
 
