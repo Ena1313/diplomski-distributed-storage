@@ -1,12 +1,62 @@
 const express = require('express');
+const axios = require('axios');
 const { dbAll, dbRun } = require('../utils/dbHelpers');
 
 const router = express.Router();
 
+const healthClient = axios.create({
+  timeout: 1000,
+  validateStatus: () => true,
+});
+
+async function checkNodeRuntimeStatus(baseUrl, isActive) {
+  if (Number(isActive) !== 1) {
+    return {
+      adminStatus: 'Inactive',
+      runtimeStatus: 'Disabled',
+      statusLabel: 'Inactive',
+      isOnline: false,
+    };
+  }
+
+  try {
+    await healthClient.get(baseUrl);
+
+    return {
+      adminStatus: 'Active',
+      runtimeStatus: 'Online',
+      statusLabel: 'Online',
+      isOnline: true,
+    };
+  } catch {
+    return {
+      adminStatus: 'Active',
+      runtimeStatus: 'Offline',
+      statusLabel: 'Offline',
+      isOnline: false,
+    };
+  }
+}
+
+async function enrichNodesWithRuntimeStatus(rows) {
+  return Promise.all(
+    rows.map(async (node) => {
+      const runtime = await checkNodeRuntimeStatus(node.baseUrl, node.isActive);
+
+      return {
+        ...node,
+        ...runtime,
+      };
+    })
+  );
+}
+
 router.get('/nodes', async (req, res) => {
   try {
     const rows = await dbAll('SELECT * FROM nodes ORDER BY id DESC;');
-    return res.json(rows);
+    const enrichedRows = await enrichNodesWithRuntimeStatus(rows);
+
+    return res.json(enrichedRows);
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }
@@ -33,7 +83,9 @@ router.get('/nodes/overview', async (req, res) => {
       `
     );
 
-    return res.json(rows);
+    const enrichedRows = await enrichNodesWithRuntimeStatus(rows);
+
+    return res.json(enrichedRows);
   } catch (error) {
     return res.status(500).json({ error: error.message || String(error) });
   }
@@ -48,7 +100,17 @@ router.post('/nodes', async (req, res) => {
     }
 
     const result = await dbRun('INSERT INTO nodes (name, baseUrl) VALUES (?, ?)', [name, baseUrl]);
-    return res.status(201).json({ id: result.lastID, name, baseUrl, isActive: 1 });
+
+    return res.status(201).json({
+      id: result.lastID,
+      name,
+      baseUrl,
+      isActive: 1,
+      adminStatus: 'Active',
+      runtimeStatus: 'Unknown',
+      statusLabel: 'Active',
+      isOnline: null,
+    });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }

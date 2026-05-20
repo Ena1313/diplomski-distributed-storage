@@ -7,18 +7,27 @@ const PRIMARY_GREEN = "#495a47";
 const LIGHT_GREEN = "#eef3ee";
 const BORDER_GREEN = "#cfd8cf";
 
-function StatusChip({ isActive }) {
-  const active = Number(isActive) === 1;
+function StatusChip({ statusLabel }) {
+  const isOnline = statusLabel === "Online";
+  const isOffline = statusLabel === "Offline";
 
   return (
     <Chip
-      label={active ? "Active" : "Inactive"}
+      label={statusLabel}
       size="small"
       sx={{
         fontWeight: 600,
         borderRadius: 2,
-        color: active ? "#1f5f3a" : "#7a1f1f",
-        backgroundColor: active ? "#e7f5ec" : "#fdecec",
+        color: isOnline
+          ? "#1f5f3a"
+          : isOffline
+            ? "#8a5a00"
+            : "#7a1f1f",
+        backgroundColor: isOnline
+          ? "#e7f5ec"
+          : isOffline
+            ? "#fff4d6"
+            : "#fdecec",
       }}
     />
   );
@@ -241,7 +250,7 @@ function Nodes() {
                   <TableCell sx={{ fontWeight: 500 }}>{node.name}</TableCell>
                   <TableCell>{node.baseUrl}</TableCell>
                   <TableCell>
-                    <StatusChip isActive={node.isActive} />
+                    <StatusChip statusLabel={node.statusLabel} />
                   </TableCell>
                   <TableCell>{node.replicaCount}</TableCell>
                   <TableCell>{node.uniqueSegmentCount}</TableCell>
