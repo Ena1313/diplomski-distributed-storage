@@ -1,11 +1,19 @@
 const axios = require("axios");
 
-const axiosInstance = axios.create({
+const readClient = axios.create({
     timeout: 1000,
 });
 
+const writeClient = axios.create({
+    timeout: 15000,
+});
+
+const deleteClient = axios.create({
+    timeout: 5000,
+});
+
 async function storeSegmentOnNode(nodeBaseUrl, fileId, chunkName, chunkBuffer) {
-    const res = await axiosInstance.post(`${nodeBaseUrl}/store-segment`, {
+    const res = await writeClient.post(`${nodeBaseUrl}/store-segment`, {
         fileId,
         chunkName,
         contentBase64: chunkBuffer.toString("base64"),
@@ -15,7 +23,7 @@ async function storeSegmentOnNode(nodeBaseUrl, fileId, chunkName, chunkBuffer) {
 }
 
 async function fetchSegmentFromNode(nodeBaseUrl, fileId, chunkName) {
-    const res = await axiosInstance.get(`${nodeBaseUrl}/segment`, {
+    const res = await readClient.get(`${nodeBaseUrl}/segment`, {
         params: { fileId, chunkName },
     });
 
@@ -23,7 +31,7 @@ async function fetchSegmentFromNode(nodeBaseUrl, fileId, chunkName) {
 }
 
 async function deleteSegmentFromNode(nodeBaseUrl, fileId, chunkName) {
-    const res = await axiosInstance.delete(`${nodeBaseUrl}/segment`, {
+    const res = await deleteClient.delete(`${nodeBaseUrl}/segment`, {
         params: { fileId, chunkName },
     });
 
