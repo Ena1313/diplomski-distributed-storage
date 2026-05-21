@@ -27,11 +27,6 @@ export const fetchNodesOverview = async () => {
   return response.data;
 };
 
-export const fetchSystemOverview = async () => {
-  const response = await api.get("/system/overview");
-  return response.data;
-};
-
 export const fetchAllFileDetails = async () => {
   const files = await fetchFiles();
 

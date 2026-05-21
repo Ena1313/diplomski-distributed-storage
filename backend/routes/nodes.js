@@ -148,14 +148,4 @@ router.patch('/nodes/:id', async (req, res) => {
   }
 });
 
-router.delete('/nodes/:id', async (req, res) => {
-  try {
-    const nodeId = Number(req.params.id);
-    const result = await dbRun('DELETE FROM nodes WHERE id = ?', [nodeId]);
-    return res.json({ deleted: result.changes });
-  } catch (error) {
-    return res.status(500).json({ error: error.message });
-  }
-});
-
 module.exports = router;
