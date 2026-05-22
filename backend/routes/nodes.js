@@ -115,17 +115,39 @@ router.post('/nodes', async (req, res) => {
       return res.status(400).json({ error: 'name i baseUrl su obavezni' });
     }
 
-    const result = await dbRun('INSERT INTO nodes (name, baseUrl) VALUES (?, ?)', [name, baseUrl]);
+    const normalizedName = name.trim();
+    const normalizedBaseUrl = baseUrl.trim();
+
+    const existingNode = await dbAll(
+      'SELECT * FROM nodes WHERE name = ? OR baseUrl = ?;',
+      [normalizedName, normalizedBaseUrl]
+    );
+
+    if (existingNode.length > 0) {
+      return res.status(409).json({
+        error: 'Node s tim imenom ili Base URL-om već postoji.',
+      });
+    }
+
+    const runtime = await checkNodeRuntimeStatus(normalizedBaseUrl, 1);
+
+    if (!runtime.isOnline) {
+      return res.status(400).json({
+        error: 'Node nije dostupan. Provjeri IP adresu, port i je li storage servis pokrenut.',
+      });
+    }
+
+    const result = await dbRun(
+      'INSERT INTO nodes (name, baseUrl, isActive) VALUES (?, ?, 1)',
+      [normalizedName, normalizedBaseUrl]
+    );
 
     return res.status(201).json({
       id: result.lastID,
-      name,
-      baseUrl,
+      name: normalizedName,
+      baseUrl: normalizedBaseUrl,
       isActive: 1,
-      adminStatus: 'Active',
-      runtimeStatus: 'Unknown',
-      statusLabel: 'Active',
-      isOnline: null,
+      ...runtime,
     });
   } catch (error) {
     return res.status(500).json({ error: error.message });
