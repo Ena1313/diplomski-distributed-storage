@@ -110,6 +110,17 @@ function Nodes() {
     }
   };
 
+  const handleRemoveNode = async (node) => {
+    try {
+      await api.delete(`/nodes/${node.id}`);
+      await loadData();
+      showSnackbar("Node removed from system.", "success");
+    } catch (error) {
+      console.error("Error removing node:", error);
+      showSnackbar("Failed to remove node.", "error");
+    }
+  };
+
   const handleAddNode = async () => {
     try {
       const name = newNode.name.trim();
@@ -351,21 +362,38 @@ function Nodes() {
                   <TableCell>{node.uniqueSegmentCount}</TableCell>
                   <TableCell>{node.uniqueFileCount}</TableCell>
                   <TableCell>
-                    <Button
-                      size="small"
-                      variant="contained"
-                      onClick={() => handleToggleNode(node)}
-                      sx={{
-                        textTransform: "none",
-                        borderRadius: 2,
-                        backgroundColor: PRIMARY_GREEN,
-                        "&:hover": {
-                          backgroundColor: "#3d4d3b",
-                        },
-                      }}
-                    >
-                      {Number(node.isActive) === 1 ? "Deactivate" : "Activate"}
-                    </Button>
+                    <Stack direction="row" spacing={1}>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        onClick={() => handleToggleNode(node)}
+                        sx={{
+                          textTransform: "none",
+                          borderRadius: 2,
+                          backgroundColor: PRIMARY_GREEN,
+                          "&:hover": {
+                            backgroundColor: "#3d4d3b",
+                          },
+                        }}
+                      >
+                        {Number(node.isActive) === 1 ? "Deactivate" : "Activate"}
+                      </Button>
+
+                      {node.name !== "node-1" && node.name !== "node-2" && (
+                        <Button
+                          size="small"
+                          color="error"
+                          variant="outlined"
+                          onClick={() => handleRemoveNode(node)}
+                          sx={{
+                            textTransform: "none",
+                            borderRadius: 2,
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </Stack>
                   </TableCell>
                 </TableRow>
               ))}
