@@ -1,7 +1,6 @@
 const mockDbAll = jest.fn();
 const mockDbRun = jest.fn();
 const mockGetActiveNodes = jest.fn();
-const mockGetNodeByName = jest.fn();
 const mockFetchSegmentFromNode = jest.fn();
 const mockStoreSegmentOnNode = jest.fn();
 
@@ -12,7 +11,6 @@ jest.mock("../utils/dbHelpers", () => ({
 
 jest.mock("../services/storageService", () => ({
     getActiveNodes: (...args) => mockGetActiveNodes(...args),
-    getNodeByName: (...args) => mockGetNodeByName(...args),
     TARGET_REPLICA_COUNT: 2,
 }));
 
@@ -32,19 +30,27 @@ describe("rebalanceSingleFile", () => {
         const sourceBuffer = Buffer.from("segment-data");
 
         mockGetActiveNodes.mockResolvedValue([
-            { name: "node-1", baseUrl: "http://node-1:4001" },
-            { name: "node-2", baseUrl: "http://node-2:4001" },
-            { name: "node-3", baseUrl: "http://node-3:4001" },
+            { name: "node-1", baseUrl: "http://192.168.56.11:4001" },
+            { name: "node-2", baseUrl: "http://192.168.56.12:4001" },
+            { name: "node-3", baseUrl: "http://192.168.56.13:4001" },
         ]);
 
-        mockDbAll.mockImplementation(async (sql, params) => {
-            if (sql.includes("SELECT id, segmentIndex FROM segments WHERE fileId = ?")) {
+        mockDbAll.mockImplementation(async (sql) => {
+            if (sql.includes("SELECT id, segmentIndex, checksum FROM segments WHERE fileId = ?")) {
                 return [
-                    { id: 10, segmentIndex: 0 },
+                    {
+                        id: 10,
+                        segmentIndex: 0,
+                        checksum: null,
+                    },
                 ];
             }
 
-            if (sql.includes("SELECT id, segmentId, nodeName, storedPath FROM segment_replicas WHERE segmentId = ?")) {
+            if (
+                sql.includes(
+                    "SELECT id, segmentId, nodeName, storedPath FROM segment_replicas WHERE segmentId = ?"
+                )
+            ) {
                 return [
                     {
                         id: 100,
@@ -58,9 +64,7 @@ describe("rebalanceSingleFile", () => {
             return [];
         });
 
-        mockFetchSegmentFromNode
-            .mockResolvedValueOnce(sourceBuffer)
-            .mockResolvedValueOnce(sourceBuffer);
+        mockFetchSegmentFromNode.mockResolvedValue(sourceBuffer);
 
         mockStoreSegmentOnNode.mockResolvedValue({
             storedPath: "/data/storage/1/chunk-00000.bin",
@@ -69,13 +73,13 @@ describe("rebalanceSingleFile", () => {
         const result = await rebalanceSingleFile(1);
 
         expect(mockFetchSegmentFromNode).toHaveBeenCalledWith(
-            "http://node-1:4001",
+            "http://192.168.56.11:4001",
             1,
             "chunk-00000.bin"
         );
 
         expect(mockStoreSegmentOnNode).toHaveBeenCalledWith(
-            "http://node-2:4001",
+            "http://192.168.56.12:4001",
             1,
             "chunk-00000.bin",
             sourceBuffer
