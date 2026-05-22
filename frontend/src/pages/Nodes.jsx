@@ -1,6 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button, Chip, FormControl, InputLabel, MenuItem, Paper, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControl,
+  InputLabel,
+  MenuItem,
+  Paper,
+  Select,
+  Snackbar,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import AddIcon from "@mui/icons-material/Add";
 import api, { fetchNodesOverview } from "../services/api";
 
 const PRIMARY_GREEN = "#495a47";
@@ -18,11 +42,7 @@ function StatusChip({ statusLabel }) {
       sx={{
         fontWeight: 600,
         borderRadius: 2,
-        color: isOnline
-          ? "#1f5f3a"
-          : isOffline
-            ? "#8a5a00"
-            : "#7a1f1f",
+        color: isOnline ? "#1f5f3a" : isOffline ? "#8a5a00" : "#7a1f1f",
         backgroundColor: isOnline
           ? "#e7f5ec"
           : isOffline
@@ -39,6 +59,26 @@ function Nodes() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [rebalanceResult, setRebalanceResult] = useState(null);
 
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [newNode, setNewNode] = useState({
+    name: "",
+    baseUrl: "",
+  });
+
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: "",
+    severity: "success",
+  });
+
+  const showSnackbar = (message, severity = "success") => {
+    setSnackbar({
+      open: true,
+      message,
+      severity,
+    });
+  };
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -46,7 +86,7 @@ function Nodes() {
       setNodes(nodesData);
     } catch (error) {
       console.error("Error fetching nodes overview:", error);
-      alert("Failed to load node overview data.");
+      showSnackbar("Failed to load node overview data.", "error");
     } finally {
       setLoading(false);
     }
@@ -61,10 +101,45 @@ function Nodes() {
       await api.patch(`/nodes/${node.id}`, {
         isActive: Number(node.isActive) === 1 ? 0 : 1,
       });
+
       await loadData();
+      showSnackbar("Node status updated.", "success");
     } catch (error) {
       console.error("Error updating node:", error);
-      alert("Failed to update node.");
+      showSnackbar("Failed to update node.", "error");
+    }
+  };
+
+  const handleAddNode = async () => {
+    try {
+      const name = newNode.name.trim();
+      const baseUrl = newNode.baseUrl.trim();
+
+      if (!name || !baseUrl) {
+        showSnackbar("Name and Base URL are required.", "error");
+        return;
+      }
+
+      await api.post("/nodes", {
+        name,
+        baseUrl,
+      });
+
+      setAddDialogOpen(false);
+      setNewNode({
+        name: "",
+        baseUrl: "",
+      });
+
+      await loadData();
+      showSnackbar("Node added successfully.", "success");
+    } catch (error) {
+      console.error("Error adding node:", error);
+
+      const message =
+        error.response?.data?.error || "Failed to add node.";
+
+      showSnackbar(message, "error");
     }
   };
 
@@ -72,19 +147,20 @@ function Nodes() {
     try {
       const res = await api.post("/rebalance");
       setRebalanceResult(res.data);
-      alert("Rebalance completed.");
       await loadData();
+      showSnackbar("Rebalance completed.", "success");
     } catch (error) {
       console.error("Error rebalancing cluster:", error);
-      alert("Failed to rebalance cluster.");
+      showSnackbar("Failed to rebalance cluster.", "error");
     }
   };
 
   const filteredNodes = useMemo(() => {
     return nodes.filter((node) => {
       if (statusFilter === "all") return true;
-      if (statusFilter === "active") return Number(node.isActive) === 1;
-      if (statusFilter === "inactive") return Number(node.isActive) === 0;
+      if (statusFilter === "online") return node.statusLabel === "Online";
+      if (statusFilter === "offline") return node.statusLabel === "Offline";
+      if (statusFilter === "inactive") return node.statusLabel === "Inactive";
       return true;
     });
   }, [nodes, statusFilter]);
@@ -130,27 +206,45 @@ function Nodes() {
               Nodes
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Manage prepared storage nodes, filter by status and rebalance the cluster
+              Manage storage nodes, filter by runtime status and rebalance the cluster
             </Typography>
           </Box>
 
-          <Button
-            variant="outlined"
-            startIcon={<RefreshIcon />}
-            onClick={loadData}
-            sx={{
-              textTransform: "none",
-              borderRadius: 2,
-              borderColor: PRIMARY_GREEN,
-              color: PRIMARY_GREEN,
-              "&:hover": {
+          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => setAddDialogOpen(true)}
+              sx={{
+                textTransform: "none",
+                borderRadius: 2,
+                backgroundColor: PRIMARY_GREEN,
+                "&:hover": {
+                  backgroundColor: "#3d4d3b",
+                },
+              }}
+            >
+              Add node
+            </Button>
+
+            <Button
+              variant="outlined"
+              startIcon={<RefreshIcon />}
+              onClick={loadData}
+              sx={{
+                textTransform: "none",
+                borderRadius: 2,
                 borderColor: PRIMARY_GREEN,
-                backgroundColor: LIGHT_GREEN,
-              },
-            }}
-          >
-            Refresh
-          </Button>
+                color: PRIMARY_GREEN,
+                "&:hover": {
+                  borderColor: PRIMARY_GREEN,
+                  backgroundColor: LIGHT_GREEN,
+                },
+              }}
+            >
+              Refresh
+            </Button>
+          </Stack>
         </Stack>
       </Paper>
 
@@ -178,7 +272,8 @@ function Nodes() {
               sx={{ borderRadius: 2 }}
             >
               <MenuItem value="all">All</MenuItem>
-              <MenuItem value="active">Active</MenuItem>
+              <MenuItem value="online">Online</MenuItem>
+              <MenuItem value="offline">Offline</MenuItem>
               <MenuItem value="inactive">Inactive</MenuItem>
             </Select>
           </FormControl>
@@ -288,6 +383,87 @@ function Nodes() {
           </Table>
         </Paper>
       </Paper>
+
+      <Dialog
+        open={addDialogOpen}
+        onClose={() => setAddDialogOpen(false)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Add storage node</DialogTitle>
+
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Node name"
+              value={newNode.name}
+              onChange={(e) =>
+                setNewNode((prev) => ({
+                  ...prev,
+                  name: e.target.value,
+                }))
+              }
+              placeholder="node-3"
+              fullWidth
+            />
+
+            <TextField
+              label="Base URL"
+              value={newNode.baseUrl}
+              onChange={(e) =>
+                setNewNode((prev) => ({
+                  ...prev,
+                  baseUrl: e.target.value,
+                }))
+              }
+              placeholder="http://192.168.56.13:4001"
+              fullWidth
+            />
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            onClick={() => setAddDialogOpen(false)}
+            sx={{
+              textTransform: "none",
+              color: PRIMARY_GREEN,
+            }}
+          >
+            Cancel
+          </Button>
+
+          <Button
+            variant="contained"
+            onClick={handleAddNode}
+            sx={{
+              textTransform: "none",
+              borderRadius: 2,
+              backgroundColor: PRIMARY_GREEN,
+              "&:hover": {
+                backgroundColor: "#3d4d3b",
+              },
+            }}
+          >
+            Add node
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          severity={snackbar.severity}
+          variant="filled"
+          onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Stack>
   );
 }
