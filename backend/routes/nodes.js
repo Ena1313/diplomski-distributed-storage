@@ -1,6 +1,6 @@
 const express = require('express');
 const axios = require('axios');
-const { dbAll, dbRun } = require('../utils/dbHelpers');
+const { dbAll, dbGet, dbRun } = require('../utils/dbHelpers');
 
 const router = express.Router();
 
@@ -20,7 +20,11 @@ async function checkNodeRuntimeStatus(baseUrl, isActive) {
   }
 
   try {
-    await healthClient.get(baseUrl);
+    const response = await healthClient.get(`${baseUrl}/health`);
+
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error('Health check failed');
+    }
 
     return {
       adminStatus: 'Active',
@@ -170,13 +174,25 @@ router.patch('/nodes/:id', async (req, res) => {
   }
 });
 
+//uklonjen node iz sustava zajedno sa njegovim metapodatcima o replikama. VM i fizički chunkovi mogu ostati, ali sustav ih više ne računa.
 router.delete('/nodes/:id', async (req, res) => {
   try {
     const nodeId = Number(req.params.id);
 
+    const node = await dbGet('SELECT name FROM nodes WHERE id = ?', [nodeId]);
+
+    if (!node) {
+      return res.status(404).json({ error: 'Node not found.' });
+    }
+
+    await dbRun('DELETE FROM segment_replicas WHERE nodeName = ?', [node.name]);
+
     const result = await dbRun('DELETE FROM nodes WHERE id = ?', [nodeId]);
 
-    return res.json({ deleted: result.changes });
+    return res.json({
+      deleted: result.changes,
+      removedNode: node.name,
+    });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }

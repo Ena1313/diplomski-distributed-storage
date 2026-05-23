@@ -91,7 +91,7 @@ describe("POST /nodes", () => {
 
     test("adds a new node when name and baseUrl are unique and node is reachable", async () => {
         dbAll.mockResolvedValueOnce([]);
-        mockHealthGet.mockResolvedValueOnce({ status: 404 });
+        mockHealthGet.mockResolvedValueOnce({ status: 200 });
         dbRun.mockResolvedValueOnce({ lastID: 3, changes: 1 });
 
         const response = await requestJson(server, "POST", "/nodes", {
@@ -104,6 +104,7 @@ describe("POST /nodes", () => {
         expect(response.body.baseUrl).toBe("http://192.168.56.13:4001");
         expect(response.body.statusLabel).toBe("Online");
         expect(response.body.isOnline).toBe(true);
+        expect(mockHealthGet).toHaveBeenCalledWith("http://192.168.56.13:4001/health");
 
         expect(dbRun).toHaveBeenCalledWith(
             "INSERT INTO nodes (name, baseUrl, isActive) VALUES (?, ?, 1)",

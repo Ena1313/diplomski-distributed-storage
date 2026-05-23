@@ -5,8 +5,8 @@ const { SEGMENTS_DIR, UPLOADS_DIR } = require("../config/paths");
 const { dbAll, dbGet, dbRun } = require("../utils/dbHelpers");
 const { storeSegmentOnNode, fetchSegmentFromNode, deleteSegmentFromNode } = require("./nodeClient");
 
-const CHUNK_SIZE_BYTES = 1024 * 1024;//ovdje postavljam segment velicine 1MB
-const TARGET_REPLICA_COUNT = 2;//dvije replike
+const CHUNK_SIZE_BYTES = 1024 * 1024; //ovdje postavljam segment velicine 1MB
+const TARGET_REPLICA_COUNT = 2; //dvije replike
 
 async function removeDirIfExists(dirPath) {
   try {
@@ -62,12 +62,12 @@ async function segmentFileToDisk(filePath, fileId, chunkSizeBytes = CHUNK_SIZE_B
   let index = 0;
   let position = 0;
 
-  const activeNodes = await getActiveNodes();//Adrese nodeova dolaze iz baze
+  const activeNodes = await getActiveNodes(); //Adrese nodeova dolaze iz baze
   if (activeNodes.length < TARGET_REPLICA_COUNT) {
     throw new Error("Not enough active nodes for replication.");
   }
 
-  const targetNodes = pickRoundRobinNodes(activeNodes, TARGET_REPLICA_COUNT, fileId);//Zatim backend bira nodeove (round robin) na koje će poslati segmente.
+  const targetNodes = pickRoundRobinNodes(activeNodes, TARGET_REPLICA_COUNT, fileId); //Zatim backend bira nodeove (round robin) na koje će poslati segmente.
 
   try {
     while (true) {
@@ -79,9 +79,9 @@ async function segmentFileToDisk(filePath, fileId, chunkSizeBytes = CHUNK_SIZE_B
       const chunkName = `chunk-${String(index).padStart(5, "0")}.bin`;
       const chunkAbsPath = path.join(SEGMENTS_DIR, String(fileId), chunkName);
 
-      await fs.promises.writeFile(chunkAbsPath, chunk);//spremi lokalno segmente filea
+      await fs.promises.writeFile(chunkAbsPath, chunk); //spremi lokalno segmente filea
 
-      const checksum = crypto.createHash("sha256").update(chunk).digest("hex");//checksum otisak prsta segmenta
+      const checksum = crypto.createHash("sha256").update(chunk).digest("hex"); //checksum otisak prsta segmenta
       const segmentRun = await dbRun(
         "INSERT INTO segments (fileId, segmentIndex, sizeBytes, checksum) VALUES (?, ?, ?, ?)",
         [fileId, index, bytesRead, checksum]
@@ -90,7 +90,7 @@ async function segmentFileToDisk(filePath, fileId, chunkSizeBytes = CHUNK_SIZE_B
       const segmentId = segmentRun.lastID;
 
       for (const node of targetNodes) {
-        const response = await storeSegmentOnNode(node.baseUrl, fileId, chunkName, chunk);//Za svaki node backend šalje HTTP POST zahtjev.
+        const response = await storeSegmentOnNode(node.baseUrl, fileId, chunkName, chunk); //Za svaki node backend šalje HTTP POST zahtjev.
 
         await dbRun(
           "INSERT OR IGNORE INTO segment_replicas (segmentId, nodeName, storedPath) VALUES (?, ?, ?)",

@@ -226,15 +226,15 @@ export default function Dashboard() {
         />
 
         <StatCard
-          title="Active nodes"
-          value={overview.activeNodes}
-          subtitle="Currently available nodes"
+          title="Online nodes"
+          value={overview.onlineNodes}
+          subtitle="Currently reachable storage nodes"
         />
 
         <StatCard
-          title="Inactive nodes"
-          value={overview.inactiveNodes}
-          subtitle="Disabled nodes"
+          title="Unavailable nodes"
+          value={overview.unavailableNodes}
+          subtitle="Offline or disabled nodes"
         />
 
         <StatCard

@@ -101,21 +101,27 @@ export function buildNodeOverview(nodes = [], allDetails = []) {
 export function buildSystemOverview(nodes = [], allDetails = []) {
   const totalFiles = allDetails.length;
   const totalSegments = allDetails.reduce((sum, detail) => sum + (detail.segments?.length || 0), 0);
+
   const totalReplicas = allDetails.reduce(
     (sum, detail) =>
       sum + (detail.replicas || []).filter((replica) => replica.actualExists !== false).length,
     0
   );
-  const activeNodes = nodes.filter((node) => Number(node.isActive) === 1).length;
-  const inactiveNodes = nodes.length - activeNodes;
+
+  const onlineNodes = nodes.filter((node) => node.statusLabel === "Online").length;
+  const unavailableNodes = nodes.filter((node) => node.statusLabel !== "Online").length;
 
   let degradedFilesCount = 0;
   let missingFilesCount = 0;
 
   const fileHealthSummary = allDetails.map((detail) => {
     const health = calculateFileHealth(detail);
-    if (health.label === "Missing") missingFilesCount += 1;
-    else if (health.label === "Degraded") degradedFilesCount += 1;
+
+    if (health.label === "Missing") {
+      missingFilesCount += 1;
+    } else if (health.label === "Degraded") {
+      degradedFilesCount += 1;
+    }
 
     return {
       fileId: detail.file.id,
@@ -128,8 +134,8 @@ export function buildSystemOverview(nodes = [], allDetails = []) {
     totalFiles,
     totalSegments,
     totalReplicas,
-    activeNodes,
-    inactiveNodes,
+    onlineNodes,
+    unavailableNodes,
     degradedFilesCount,
     missingFilesCount,
     fileHealthSummary,
