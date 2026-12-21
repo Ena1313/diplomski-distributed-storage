@@ -1,49 +1,49 @@
-# Distribuirani sustav za skladištenje podataka
+# Distributed File Storage System
 
-Web aplikacija za distribuiranu pohranu datoteka razvijena kao diplomski rad.
+A web application for distributed file storage, developed as a Master's thesis.
 
 ---
 
-## Tehnologije
+## Technologies
 
 - Node.js + Express
 - React + Vite + MUI
 - SQLite
 - Docker
-- VirtualBox virtualni strojevi
+- VirtualBox virtual machines
 
 ---
 
-## Arhitektura sustava
+## System Architecture
 
-Sustav se sastoji od:
+The system consists of:
 
-- centralnog backend koordinatora
-- distribuiranih storage nodeova
-- web frontend aplikacije
+- a central backend coordinator
+- distributed storage nodes
+- a web frontend application
 
-Backend je odgovoran za:
+The backend is responsible for:
 
-- upload i download datoteka
-- segmentaciju datoteka (1MB chunkovi)
-- replikaciju segmenata
-- failover mehanizme
-- rebalance logiku
-- upravljanje nodeovima
-- upravljanje metapodacima
+- file upload and download
+- file segmentation (1 MB chunks)
+- chunk replication
+- failover mechanisms
+- rebalancing logic
+- node management
+- metadata management
 
-Storage nodeovi rade kao zasebni servisi s vlastitim prostorom za pohranu podataka.
+Storage nodes run as separate services, each with its own storage space.
 
 ---
 
-## Distribuirani VM setup
+## Distributed VM Setup
 
-Finalna verzija sustava podržava deployment preko više VirtualBox virtualnih strojeva:
+The final version of the system supports deployment across multiple VirtualBox virtual machines:
 
-- vm-master → backend koordinator - 192.168.56.10
-- vm-node-1 → storage node - 192.168.56.11 
-- vm-node-2 → storage node - 192.168.56.12
-- vm-node-3 → dodatni storage node koji se može dodati kroz web sučelje - 192.168.56.13
+- vm-master → backend coordinator – 192.168.56.10
+- vm-node-1 → storage node – 192.168.56.11
+- vm-node-2 → storage node – 192.168.56.12
+- vm-node-3 → additional storage node that can be added through the web interface – 192.168.56.13
 
-Komunikacija između servisa odvija se preko statičkih privatnih IP adresa.
-Novi storage node mora biti prethodno pripremljen kao virtualni stroj, a zatim se kroz web sučelje dodaje u sustav unosom naziva i Base URL adrese.
+Services communicate over static private IP addresses.
+A new storage node must first be prepared as a virtual machine, and then added to the system through the web interface by entering its name and Base URL.
